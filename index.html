@@ -67,6 +67,7 @@ nav a.on,nav a.on b{color:var(--gold)}
 .chapter hr{border:0;border-top:1px solid var(--line);margin:24px 0}
 .chapter ul,.chapter ol{padding-left:22px;margin:0 0 12px}.chapter li{margin:0 0 8px}
 .chapter strong{color:var(--ink)}
+.daynav{margin:0 0 12px}.daynav button{min-height:40px;font-size:14px;padding:8px 10px;margin-top:0}
 .preview{font-size:13px;color:var(--soft);text-align:center;margin-top:24px}
 @media(prefers-reduced-motion:no-preference){.card{animation:in .25s ease}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
 </style>
@@ -512,24 +513,42 @@ const parse=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
 const dayNum=()=>S.start?Math.floor((parse(today())-parse(S.start))/864e5)+1:0;
 const fmt=s=>parse(s).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
 const app=document.getElementById("app");
-let timer=null,tLeft=0,mStep=0;
+let timer=null,tLeft=0,mStep=0,vd=null;
 
 function scores(){const t={worthiness:0,agency:0,capacity:0,safety:0};Q.forEach((q,i)=>{t[q[0]]+=S.answers[i]||0});return t}
 function rank(t){return ORDER.slice().sort((a,b)=>t[b]-t[a])}
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const addDays=(s,n)=>{const x=parse(s);x.setDate(x.getDate()+n);return ymd(x)};
+function curDay(){if(!S.start){const n=PREP.find(p=>!S.prepDone[p.d]);return n?n.d:0}return dayNum()}
+const prevOf=d=>d===1||d===0?-1:d<=-7?null:d-1;
+const nextOf=d=>d===-1||d===0?1:d>=90?null:d+1;
+function dayNav(d){const p=prevOf(d),n=nextOf(d);
+ return `<div class="row daynav">${p!==null?`<button class="ghost" onclick="viewDay(${p})">‹ Day ${p}</button>`:`<span></span>`}${n!==null?`<button class="ghost" onclick="viewDay(${n})">Day ${n} ›</button>`:`<span></span>`}</div>`}
+function viewDayHTML(d,cur,f){
+ const curLabel=cur===0?"the start of Day 1":`Day ${cur}`;
+ let body="";
+ if(d<0){const p=PREP.find(x=>x.d===d);
+  body=`<div class="card"><span class="pill">Day ${d}</span><h3>${p.t}</h3><p>${p.b}</p>${p.read?`<button class="ghost" onclick="go('ch10')">Read Chapter 10</button>`:""}${p.lp?`<button class="ghost" onclick="go('lp-${S.result.primary}')">Read the ${f.ch} summary</button>`:""}${p.form?commitForm():""}<p class="muted small" style="margin-top:12px">${S.prepDone[d]?"✓ Done":"Not done yet"}</p></div>`;
+ }else{const st=STAGE(d),date=S.start?addDays(S.start,d-1):null,rec=date?S.days[date]||{}:{},past=S.start&&d<cur,j=rec.j;
+  body=`<span class="pill">${f.name} · Day ${d} of 90</span><h2>${d<=30?"Phase 1: Foundation":d<=60?"Phase 2: Deepening":"Phase 3: Mastery"}</h2>
+  <div class="card"><h3>${st[0]}</h3><p>${st[1]}</p><p class="aff">${f.aff}</p></div>
+  <div class="card">${past?`<h3>${fmt(date)}</h3><p>${rec.am?"✓ Morning practice done":"Morning practice not recorded"}</p><p>${rec.pm?"✓ Evening journal saved":"Evening journal not recorded"}</p>${j?[["Practice","done"],["Evidence","ev"],["Choices","choice"],["Tomorrow","intent"]].filter(x=>j[x[1]]).map(x=>`<p class="small"><span class="muted">${x[0]}:</span> ${esc(j[x[1]])}</p>`).join(""):""}`:`<p class="muted">This day is still ahead of you. Its morning and evening practice open when you reach it.</p>`}</div>`}
+ return `<div class="card small"><b>You're looking at Day ${d}.</b> You're on ${curLabel}. Looking back or ahead doesn't change your progress.<button onclick="viewDay(null)">Back to ${curLabel}</button></div>${dayNav(d)}${body}`}
 function band(n){return n<=18?"Low":n<=26?"Moderate":n<=34?"Significant":n<=42?"High":"Very high"}
 
 const V={};
 V.home=()=>{
  if(!S.result)return `<div class="hero"><h1>ONE TRUE MOVE</h1><p class="tag">Find Your One Belief. Change Everything.</p></div>
  <div class="card"><h3>You don't need to fix everything.</h3><p>You need to transform one belief: your neural leverage point. When that belief reorganizes, your identity reorganizes. And when identity reorganizes, your life follows.</p><p class="muted">Start with the Neural Leverage Point Assessment. 40 statements, about 10 minutes. Answer based on who you are now, not who you wish you were.</p><button onclick="go('assess')">${Object.keys(S.answers).length?"Continue the assessment":"Find my One True Move"}</button></div>`;
- const f=FORCES[S.result.primary];
+ const f=FORCES[S.result.primary],cur=curDay();
+ if(vd!==null&&vd!==cur)return viewDayHTML(vd,cur,f);
  if(!S.start){const next=PREP.find(p=>!S.prepDone[p.d]);
-  return `<span class="pill">${f.name}</span><h2>Before you begin</h2><p class="muted">Do not rush the start. Transformation accelerates when preparation is intentional.</p>
+  return `<span class="pill">${f.name}</span><h2>Before you begin</h2><p class="muted">Do not rush the start. Transformation accelerates when preparation is intentional.</p>${dayNav(cur)}
   ${next?`<div class="card"><span class="pill">Day ${next.d}</span><h3>${next.t}</h3><p>${next.b}</p>${next.read?`<button class="ghost" onclick="go('ch10')">Read Chapter 10</button>`:""}${next.lp?`<button class="ghost" onclick="go('lp-${S.result.primary}')">Read the ${f.ch} summary</button>`:""}${next.form?commitForm():""}<button onclick="prep(${next.d})">Mark Day ${next.d} done</button></div>`:`<div class="card"><h3>Your preparation is complete.</h3><p>Tomorrow, or today if you're ready, the work begins. Day 1 starts the 90 days.</p><button onclick="begin()">Start Day 1 today</button></div>`}
   <div class="card"><h3>Your affirmation</h3><p class="aff">${f.aff}</p></div>
   <button class="link" onclick="skipPrep()">Skip preparation and start Day 1</button>`}
  const d=dayNum(),rec=S.days[today()]||{},st=STAGE(d);
- return `<span class="pill">${f.name} · Day ${d} of 90</span><h2>${d<=30?"Phase 1: Foundation":"Phase 2: Deepening"}</h2>
+ return `<span class="pill">${f.name} · Day ${d} of 90</span><h2>${d<=30?"Phase 1: Foundation":"Phase 2: Deepening"}</h2>${dayNav(d)}
  <div class="card"><h3>${st[0]}</h3><p>${st[1]}</p><p class="aff">${f.aff}</p></div>
  <div class="card"><h3>Morning: the Neural Activation Sequence</h3><p class="muted">10–15 minutes, immediately upon waking.</p>${rec.am?`<p>✓ Done today.</p><button class="ghost" onclick="go('morning')">Do it again</button>`:`<button onclick="go('morning')">Begin morning practice</button>`}</div>
  <div class="card"><h3>Evening: Evidence Consolidation</h3><p class="muted">10–15 minutes, in the final 30 minutes before sleep.</p>${rec.pm?`<p>✓ Journal saved for today.</p><button class="ghost" onclick="go('evening')">Edit tonight's entry</button>`:`<button onclick="go('evening')">Begin evening practice</button>`}</div>
@@ -609,8 +628,9 @@ window.save=save;window.render=render;window.S=S;
 window.answer=(i,v)=>{S.answers[i]=v;if(i<Q.length-1)S.qi=i+1;save();render();if(Object.keys(S.answers).length===Q.length&&i===Q.length-1)finish()};
 window.finish=()=>{const t=scores(),r=rank(t);S.result={scores:t,primary:r[0],secondary:r[1],date:today()};save();go("result")};
 window.retake=()=>{S.answers={};S.qi=0;save();go("assess")};
-window.prep=d=>{S.prepDone[d]=today();save();render()};
-window.begin=()=>{S.start=today();save();render()};
+window.prep=d=>{S.prepDone[d]=today();vd=null;save();render()};
+window.begin=()=>{S.start=today();vd=null;save();render()};
+window.viewDay=d=>{vd=d;render()};
 window.skipPrep=()=>{PREP.forEach(p=>S.prepDone[p.d]=S.prepDone[p.d]||today());begin()};
 function clock(s){return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
 window.startT=s=>{clearInterval(timer);tLeft=s;timer=setInterval(()=>{tLeft--;const c=document.getElementById("clock");if(c)c.textContent=clock(Math.max(0,tLeft));if(tLeft<=0){clearInterval(timer);timer=null;if(navigator.vibrate)try{navigator.vibrate(200)}catch(e){}}},1000);render()};
