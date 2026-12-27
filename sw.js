@@ -5,6 +5,7 @@ self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c =>
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener("fetch", e => {
 if (e.request.method !== "GET") return;
+if (new URL(e.request.url).pathname.includes("/audio/")) return; // audio streams from the web and is not stored offline
 e.respondWith(fetch(e.request).then(r => {
 if (r.ok && new URL(e.request.url).origin === location.origin) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
 return r;

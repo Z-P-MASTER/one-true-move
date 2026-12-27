@@ -71,6 +71,7 @@ nav a.on,nav a.on b{color:var(--gold)}
 .chapter blockquote{margin:0 0 12px;padding:2px 0 2px 14px;border-left:3px solid var(--gold)}
 .bk{display:block;width:100%;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;color:var(--ink);padding:12px 0;margin:0;min-height:48px;font-weight:400}
 .bk:first-of-type{border-top:0}.bk b{display:block;font-weight:600}.bk span{display:block;font-size:13px;color:var(--soft)}
+.audio{margin:0 0 16px}.audio audio{width:100%;margin-top:4px}
 .preview{font-size:13px;color:var(--soft);text-align:center;margin-top:24px}
 @media(prefers-reduced-motion:no-preference){.card{animation:in .25s ease}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
 </style>
@@ -838,12 +839,25 @@ BOOK.forEach((c,i)=>{if(!c.r.startsWith("book-"))return;V[c.r]=()=>{
  const p=BOOK[i-1],n=BOOK[i+1],lab=x=>x.n?"Chapter "+x.n:"Introduction";
  return `<button class="link" onclick="go('book')">‹ All chapters</button><article class="chapter">${document.getElementById(c.r).innerHTML}</article>
  <div class="row daynav">${p?`<button class="ghost" onclick="go('${p.r}')">‹ ${lab(p)}</button>`:`<span></span>`}${n?`<button class="ghost" onclick="go('${n.r}')">${lab(n)} ›</button>`:`<span></span>`}</div>`}});
+function audioFor(v){
+ const pad=n=>"ch"+String(n).padStart(2,"0");
+ if(v==="ch10")return "ch10";
+ const lp={"lp-worthiness":5,"lp-agency":6,"lp-capacity":7,"lp-safety":8}[v];if(lp)return pad(lp);
+ if(v.startsWith("book-")){const n=+v.slice(5);return n===0?"intro":pad(n)}
+ return null}
+async function wireAudio(name){
+ const art=app.querySelector(".chapter");if(!art)return;
+ const box=document.createElement("div");box.className="audio";box.hidden=true;art.parentNode.insertBefore(box,art);
+ for(const ext of ["mp3","m4a"]){const src=`audio/${name}.${ext}`;
+  try{const r=await fetch(src,{method:"HEAD",cache:"no-store"});const ty=r.headers.get("content-type")||"";
+   if(r.ok&&/audio|mpeg|mp4|octet/.test(ty)){if(!box.isConnected)return;box.innerHTML=`<p class="muted small">Listen to this chapter</p><audio controls preload="none" src="${src}"></audio>`;box.hidden=false;return}}catch(e){}}}
 function render(){
  const v=(location.hash||"#home").slice(1);
  const need=["morning","evening"].includes(v)&&!S.result;
  app.innerHTML=(V[need?"home":v]||V.home)();
  document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===v||(v.startsWith("book-")&&a.dataset.v==="book")));
- window.scrollTo(0,0)}
+ window.scrollTo(0,0);
+ const an=audioFor(v);if(an)wireAudio(an)}
 window.go=v=>{if(location.hash==="#"+v)render();else location.hash=v};
 window.save=save;window.render=render;window.S=S;
 window.answer=(i,v)=>{S.answers[i]=v;if(i<Q.length-1)S.qi=i+1;save();render();if(Object.keys(S.answers).length===Q.length&&i===Q.length-1)finish()};
