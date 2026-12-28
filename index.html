@@ -825,20 +825,22 @@ V.more=()=>{
  <button class="ghost" onclick="reset(this)">Erase everything on this phone</button>
  <p class="preview">Your entries are saved only on this phone. Nothing is sent anywhere.</p>`};
 
+function chNav(r){
+ const i=BOOK.findIndex(c=>c.r===r);if(i<0)return "";
+ const p=BOOK[i-1],n=BOOK[i+1],lab=x=>x.n?"Chapter "+x.n:"Introduction";
+ return `<div class="row daynav">${p?`<button class="ghost" onclick="go('${p.r}')">‹ ${lab(p)}</button>`:`<span></span>`}${n?`<button class="ghost" onclick="go('${n.r}')">${lab(n)} ›</button>`:`<button class="ghost" onclick="go('book')">All chapters ›</button>`}</div>`}
 V.ch10=()=>{
  const back=`<button class="link" onclick="history.length>1?history.back():go('home')">‹ Back</button>`;
- return back+`<article class="chapter">${document.getElementById("ch10-text").innerHTML}</article>`+back};
+ return back+`<article class="chapter">${document.getElementById("ch10-text").innerHTML}</article>`+chNav("ch10")};
 ORDER.forEach(k=>{V["lp-"+k]=()=>{
  const back=`<button class="link" onclick="history.length>1?history.back():go('home')">‹ Back</button>`;
- return back+`<article class="chapter">${document.getElementById("lp-"+k).innerHTML}</article>`+back}});
+ return back+`<article class="chapter">${document.getElementById("lp-"+k).innerHTML}</article>`+chNav("lp-"+k)}});
 V.book=()=>{let last="",out="";
  BOOK.forEach(c=>{if(c.p!==last){if(last)out+="</div>";out+=`<div class="card"><h3>${c.p}</h3>`;last=c.p}
   out+=`<button class="bk" onclick="go('${c.r}')"><span>${c.n?"Chapter "+c.n:"Introduction"}</span><b>${c.t}</b><span>${c.k}</span></button>`});
  return `<h2>The book</h2><p class="muted">One True Move: The Science and Art of Affirmation, Volume 1. A short look inside every chapter, with Chapter 10 in full.</p>${out}</div><p class="muted small">Read the full book in One True Move, Volume 1.</p>`};
-BOOK.forEach((c,i)=>{if(!c.r.startsWith("book-"))return;V[c.r]=()=>{
- const p=BOOK[i-1],n=BOOK[i+1],lab=x=>x.n?"Chapter "+x.n:"Introduction";
- return `<button class="link" onclick="go('book')">‹ All chapters</button><article class="chapter">${document.getElementById(c.r).innerHTML}</article>
- <div class="row daynav">${p?`<button class="ghost" onclick="go('${p.r}')">‹ ${lab(p)}</button>`:`<span></span>`}${n?`<button class="ghost" onclick="go('${n.r}')">${lab(n)} ›</button>`:`<span></span>`}</div>`}});
+BOOK.forEach(c=>{if(!c.r.startsWith("book-"))return;V[c.r]=()=>
+ `<button class="link" onclick="go('book')">‹ All chapters</button><article class="chapter">${document.getElementById(c.r).innerHTML}</article>${chNav(c.r)}`});
 function audioFor(v){
  const pad=n=>"ch"+String(n).padStart(2,"0");
  if(v==="ch10")return "ch10";
